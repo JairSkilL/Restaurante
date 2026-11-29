@@ -11,11 +11,10 @@ export default async function MenuPage({ searchParams }: { searchParams: Search 
 
   const search = read('search').slice(0, 60);
   const category = Object.hasOwn(CATEGORIES, read('category')) ? read('category') : '';
-  const maxPrice = Number(read('maxPrice')) > 0 ? String(Number(read('maxPrice'))) : '';
   const page = Math.max(1, Math.trunc(Number(read('page'))) || 1);
 
   const filters = Object.fromEntries(
-    Object.entries({ search, category, maxPrice }).filter(([, value]) => value),
+    Object.entries({ search, category }).filter(([, value]) => value),
   );
   const query = new URLSearchParams({ ...filters, page: String(page) });
   // La respuesta se reutiliza hasta 30 segundos
@@ -25,7 +24,10 @@ export default async function MenuPage({ searchParams }: { searchParams: Search 
 
   return (
     <>
-      <h1>Nuestro menú</h1>
+      <div className="intro">
+        <h1>Nuestro menú</h1>
+        <p>Elige tus favoritos y haz tu pedido en línea.</p>
+      </div>
       <form className="panel row" action="/" key={query.toString()}>
         <input name="search" placeholder="Buscar plato" defaultValue={search} maxLength={60} />
         <select name="category" defaultValue={category} aria-label="Categoría">
@@ -34,7 +36,6 @@ export default async function MenuPage({ searchParams }: { searchParams: Search 
             <option key={value} value={value}>{label}</option>
           ))}
         </select>
-        <input name="maxPrice" type="number" min="1" step="0.1" placeholder="Precio máximo" defaultValue={maxPrice} />
         <button>Filtrar</button>
         <Link href="/">Limpiar</Link>
       </form>

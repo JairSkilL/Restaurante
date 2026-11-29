@@ -12,6 +12,7 @@ export interface CartItem {
   name: string;
   price: number;
   quantity: number;
+  imageUrl?: string;
 }
 
 type Action =
@@ -26,17 +27,17 @@ function reducer(items: CartItem[], action: Action): CartItem[] {
     case 'load':
       return action.items;
     case 'add': {
-      const { _id, name, price } = action.product;
+      const { _id, name, price, imageUrl } = action.product;
       const current = items.find((i) => i.id === _id);
       if (current) {
         return items.map((i) =>
           i.id === _id
-            ? { ...i, name, price, quantity: Math.min(i.quantity + 1, MAX_QUANTITY) }
+            ? { ...i, name, price, imageUrl, quantity: Math.min(i.quantity + 1, MAX_QUANTITY) }
             : i,
         );
       }
       if (items.length >= MAX_ITEMS) return items;
-      return [...items, { id: _id, name, price, quantity: 1 }];
+      return [...items, { id: _id, name, price, imageUrl, quantity: 1 }];
     }
     case 'quantity':
       return items.map((i) =>

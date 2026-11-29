@@ -10,6 +10,8 @@ const productSchema = new Schema(
     category: { type: String, enum: CATEGORIES, required: true },
     imageUrl: { type: String, default: '' },
     available: { type: Boolean, default: true },
+    // Etiqueta que el administrador asigna desde el panel
+    tag: { type: String, enum: ['', 'mas_vendido', 'recomendado', 'nuevo'], default: '' },
   },
   { timestamps: true },
 );

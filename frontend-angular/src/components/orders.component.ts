@@ -22,8 +22,15 @@ import { Order, OrderStatus } from '../app/models';
 
     <div class="panel" *ngIf="selected">
       <h2>Detalle del pedido {{ selected._id }}</h2>
-      <p>Cliente: {{ selected.customer?.name }} ({{ selected.customer?.email }})</p>
+      <p>
+        Cliente: {{ selected.customer?.name ?? 'Usuario eliminado' }}
+        <span *ngIf="selected.customer">({{ selected.customer.email }})</span>
+      </p>
       <p>Entrega: {{ selected.type }} {{ selected.address }}</p>
+      <p *ngIf="selected.reference">Referencia: {{ selected.reference }}</p>
+      <p *ngIf="selected.paymentMethod">
+        Pago: {{ selected.paymentMethod === 'efectivo' ? 'Efectivo' : 'Transferencia / Yape / Plin' }}
+      </p>
       <p *ngIf="selected.notes">Notas: {{ selected.notes }}</p>
       <ul>
         <li *ngFor="let item of selected.items">
@@ -45,7 +52,7 @@ import { Order, OrderStatus } from '../app/models';
         <tr><th>Fecha</th><th>Cliente</th><th>Estado</th><th>Total</th><th></th></tr>
         <tr *ngFor="let order of orders">
           <td>{{ order.createdAt | date: 'dd/MM/yyyy HH:mm' }}</td>
-          <td>{{ order.customer?.name ?? 'Sin datos' }}</td>
+          <td>{{ order.customer?.name ?? 'Usuario eliminado' }}</td>
           <td>{{ order.status }}</td>
           <td>S/ {{ order.total | number: '1.2-2' }}</td>
           <td><button type="button" (click)="show(order._id)">Ver detalle</button></td>

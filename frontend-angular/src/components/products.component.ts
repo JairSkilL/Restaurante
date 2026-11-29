@@ -23,6 +23,14 @@ import { Category, Product } from '../app/models';
             <option *ngFor="let c of categories" [value]="c">{{ c }}</option>
           </select>
         </label>
+        <label>Etiqueta
+          <select formControlName="tag">
+            <option value="">Sin etiqueta</option>
+            <option value="mas_vendido">Más vendido</option>
+            <option value="recomendado">Recomendado</option>
+            <option value="nuevo">Nuevo</option>
+          </select>
+        </label>
         <label>Imagen (URL https, opcional) <input formControlName="imageUrl" /></label>
       </div>
       <label>Descripción <textarea formControlName="description" maxlength="500"></textarea></label>
@@ -86,6 +94,7 @@ export class ProductsComponent implements OnInit {
     category: ['plato_principal' as Category, Validators.required],
     imageUrl: ['', Validators.pattern(/^https:\/\/.+/)],
     available: [true],
+    tag: ['' as Product['tag']],
   });
   filters = this.fb.group({ search: [''], category: [''] });
 
@@ -124,6 +133,7 @@ export class ProductsComponent implements OnInit {
 
   edit(product: Product) {
     this.editingId = product._id;
+    this.form.reset();
     this.form.patchValue(product);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }

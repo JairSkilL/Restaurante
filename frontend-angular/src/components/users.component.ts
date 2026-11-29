@@ -46,6 +46,7 @@ import { Role, User } from '../app/models';
               <button type="button" class="alt" *ngIf="user.active" (click)="deactivate(user)">
                 Desactivar
               </button>
+              <button type="button" class="danger" (click)="remove(user)">Eliminar</button>
             </ng-container>
           </td>
         </tr>
@@ -85,6 +86,19 @@ export class UsersComponent implements OnInit {
     this.api.updateUser(this.editing._id, this.form.getRawValue()).subscribe({
       next: () => {
         this.editing = undefined;
+        this.load();
+      },
+      error: (e) => (this.error = errorMessage(e)),
+    });
+  }
+
+  remove(user: User) {
+    const question = `¿Eliminar definitivamente a ${user.name} (${user.email})? No se puede deshacer.`;
+    if (!confirm(question)) return;
+    this.error = '';
+    this.api.deleteUser(user._id).subscribe({
+      next: () => {
+        if (this.editing?._id === user._id) this.editing = undefined;
         this.load();
       },
       error: (e) => (this.error = errorMessage(e)),

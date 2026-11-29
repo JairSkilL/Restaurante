@@ -18,7 +18,21 @@ export const STATUS_LABELS = {
 
 export type OrderStatus = keyof typeof STATUS_LABELS;
 
+export const TAG_LABELS = {
+  mas_vendido: 'Más vendido',
+  recomendado: 'Recomendado',
+  nuevo: 'Nuevo',
+} as const;
+
+export const PAYMENT_LABELS = {
+  efectivo: 'Efectivo',
+  transferencia: 'Transferencia bancaria / Yape / Plin',
+} as const;
+
+export type PaymentMethod = keyof typeof PAYMENT_LABELS;
+
 export interface Product {
+  tag?: keyof typeof TAG_LABELS | '';
   _id: string;
   name: string;
   description: string;
@@ -30,6 +44,9 @@ export interface Product {
 
 export interface Order {
   _id: string;
+  number?: number;
+  reference?: string;
+  paymentMethod?: PaymentMethod;
   items: { product: string; name: string; price: number; quantity: number }[];
   total: number;
   status: OrderStatus;
@@ -57,6 +74,9 @@ export interface Session {
   token: string;
   user: SessionUser;
 }
+
+export const orderCode = (order: Order) =>
+  `#${order.number ? String(order.number).padStart(3, '0') : order._id.slice(-6).toUpperCase()}`;
 
 export const money = (value: number) => `S/ ${value.toFixed(2)}`;
 

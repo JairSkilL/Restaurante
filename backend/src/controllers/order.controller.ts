@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import type { Types } from 'mongoose';
 import { Order } from '../models/Order';
 import { Product } from '../models/Product';
 import { HttpError } from '../utils/HttpError';
@@ -6,7 +7,7 @@ import { calculateTotal, canTransition, type OrderStatus } from '../utils/orderS
 import { objectId, orderQuerySchema, orderSchema, statusSchema } from '../utils/schemas';
 
 export async function createOrder(req: Request, res: Response) {
-  const { items, type, address, notes } = orderSchema.parse(req.body);
+  const { items, type, address, notes, reference, paymentMethod } = orderSchema.parse(req.body);
 
   const ids = items.map((i) => i.productId.toLowerCase());
   if (new Set(ids).size !== ids.length) throw new HttpError(400, 'Hay platos repetidos');
@@ -28,8 +29,15 @@ export async function createOrder(req: Request, res: Response) {
     type,
     address,
     notes,
+    reference,
+    paymentMethod,
   });
   res.status(201).json(order);
+}
+
+// Número correlativo según el orden de registro (la aplicación no elimina pedidos)
+function orderNumber(id: unknown) {
+  return Order.countDocuments({ _id: { $lte: id as Types.ObjectId } });
 }
 
 // El cliente ve solo sus pedidos; el administrador ve todos
@@ -47,7 +55,10 @@ export async function listOrders(req: Request, res: Response) {
       .limit(limit),
     Order.countDocuments(filter),
   ]);
-  res.json({ data, total, page, pages: Math.ceil(total / limit) });
+  const numbered = await Promise.all(
+    data.map(async (order) => ({ ...order.toJSON(), number: await orderNumber(order._id) })),
+  );
+  res.json({ data: numbered, total, page, pages: Math.ceil(total / limit) });
 }
 
 function ownFilter(req: Request) {
@@ -58,7 +69,7 @@ function ownFilter(req: Request) {
 export async function getOrder(req: Request, res: Response) {
   const order = await Order.findOne(ownFilter(req)).populate('customer', 'name email');
   if (!order) throw new HttpError(404, 'Pedido no encontrado');
-  res.json(order);
+  res.json({ ...order.toJSON(), number: await orderNumber(order._id) });
 }
 
 export async function changeStatus(req: Request, res: Response) {

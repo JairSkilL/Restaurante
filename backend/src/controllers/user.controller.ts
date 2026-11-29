@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { Order } from '../models/Order';
 import { User } from '../models/User';
 import { HttpError } from '../utils/HttpError';
 import { objectId, userUpdateSchema } from '../utils/schemas';
@@ -26,5 +27,23 @@ export async function updateUser(req: Request, res: Response) {
 // Baja lógica: se conserva el historial de pedidos del cliente
 export async function deactivateUser(req: Request, res: Response) {
   await update(req, { active: false });
+  res.status(204).end();
+}
+
+// Eliminación definitiva: los pedidos finalizados se conservan para no alterar las ventas
+export async function deleteUser(req: Request, res: Response) {
+  const id = objectId.parse(req.params.id).toLowerCase();
+  if (id === req.user!.id) throw new HttpError(400, 'No puedes eliminar tu propia cuenta');
+
+  const openOrder = await Order.exists({
+    customer: id,
+    status: { $in: ['pendiente', 'confirmado', 'en_preparacion', 'listo'] },
+  });
+  if (openOrder) {
+    throw new HttpError(409, 'Tiene pedidos en curso: entrégalos o cancélalos antes de eliminarlo');
+  }
+
+  const user = await User.findByIdAndDelete(id);
+  if (!user) throw new HttpError(404, 'Usuario no encontrado');
   res.status(204).end();
 }

@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import AddToCart from '@/components/AddToCart';
 import DishImage from '@/components/DishImage';
 import { ApiError, request } from '@/services/api';
-import { CATEGORIES, money, type Product } from '@/services/types';
+import { CATEGORIES, TAG_LABELS, money, type Product } from '@/services/types';
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -29,11 +29,13 @@ export default async function ProductPage({ params }: Props) {
     <article className="card detail">
       <DishImage src={product.imageUrl} alt={product.name} />
       <small>{CATEGORIES[product.category]}</small>
+      {product.tag && <span className="tag">{TAG_LABELS[product.tag]}</span>}
       <h1>{product.name}</h1>
       <p>{product.description}</p>
-      <strong>{money(product.price)}</strong>
+      <strong className="price">{money(product.price)}</strong>
       <AddToCart product={product} />
       <Link href="/">Volver al menú</Link>
     </article>
   );
 }
+

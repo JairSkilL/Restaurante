@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { getMessage } from '@/services/api';
-import { STATUS_LABELS, formatDate, money, type Order, type Page } from '@/services/types';
+import { STATUS_LABELS, formatDate, money, orderCode, type Order, type Page } from '@/services/types';
 
 export default function OrderHistory() {
   const { authRequest } = useAuth();
@@ -30,9 +30,12 @@ export default function OrderHistory() {
   return (
     <>
       {result.data.map((order) => (
-        <div className="panel row" key={order._id}>
-          <span>{formatDate(order.createdAt)}</span>
-          <span>{STATUS_LABELS[order.status]}</span>
+        <div className="panel history" key={order._id}>
+          <div>
+            <strong>Pedido {orderCode(order)}</strong>
+            <div className="muted">{formatDate(order.createdAt)}</div>
+          </div>
+          <span className={`status ${order.status}`}>{STATUS_LABELS[order.status]}</span>
           <strong>{money(order.total)}</strong>
           <Link href={`/pedidos/${order._id}`}>Ver detalle</Link>
         </div>

@@ -35,6 +35,7 @@ router.patch('/orders/:id/status', requireAuth, orders.changeStatus);
 router.get('/users', admin, users.listUsers);
 router.patch('/users/:id', admin, users.updateUser);
 router.delete('/users/:id', admin, users.deactivateUser);
+router.delete('/users/:id/permanent', admin, users.deleteUser);
 
 router.get('/dashboard', admin, dashboard.getSummary);
 

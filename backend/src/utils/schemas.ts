@@ -28,6 +28,7 @@ export const productSchema = z.object({
   category: z.enum(CATEGORIES),
   imageUrl: z.union([z.string().url().startsWith('https://'), z.literal('')]).optional(),
   available: z.boolean().optional(),
+  tag: z.enum(['', 'mas_vendido', 'recomendado', 'nuevo']).optional(),
 });
 
 export const productQuerySchema = z.object({
@@ -48,6 +49,8 @@ export const orderSchema = z
     type: z.enum(['delivery', 'recojo']),
     address: z.string().trim().max(200).default(''),
     notes: z.string().trim().max(300).default(''),
+    reference: z.string().trim().max(200).default(''),
+    paymentMethod: z.enum(['efectivo', 'transferencia']).optional(),
   })
   .refine((o) => o.type !== 'delivery' || o.address.length >= 5, {
     message: 'La dirección es obligatoria para delivery',
@@ -69,3 +72,4 @@ export const userUpdateSchema = z
     active: z.boolean(),
   })
   .partial();
+

@@ -17,7 +17,10 @@
             "main": "src/main.ts",
             "polyfills": ["zone.js"],
             "tsConfig": "tsconfig.app.json",
-            "assets": [],
+            "assets": ["src/icon.jpeg",
+            "src/assets"
+          ]
+            ,
             "styles": ["src/styles.css"],
             "scripts": []
           },

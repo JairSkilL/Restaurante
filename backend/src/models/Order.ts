@@ -20,6 +20,9 @@ const orderSchema = new Schema(
     status: { type: String, enum: ORDER_STATUSES, default: 'pendiente', required: true },
     type: { type: String, enum: ['delivery', 'recojo'], required: true },
     address: { type: String, trim: true, default: '' },
+    reference: { type: String, trim: true, maxlength: 200, default: '' },
+    // Sin valor por defecto: los pedidos anteriores no registraron método de pago
+    paymentMethod: { type: String, enum: ['efectivo', 'transferencia'] },
     notes: { type: String, trim: true, maxlength: 300, default: '' },
   },
   { timestamps: true },

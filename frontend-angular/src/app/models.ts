@@ -15,6 +15,7 @@ export interface ProductInput {
   category: Category;
   imageUrl: string;
   available: boolean;
+  tag: '' | 'mas_vendido' | 'recomendado' | 'nuevo';
 }
 export interface Product extends ProductInput { _id: string; }
 
@@ -26,6 +27,8 @@ export interface Order {
   status: OrderStatus;
   type: 'delivery' | 'recojo';
   address: string;
+  reference?: string;
+  paymentMethod?: 'efectivo' | 'transferencia';
   notes: string;
   createdAt: string;
 }
@@ -39,4 +42,6 @@ export interface Summary {
   sales: number;
   byStatus: Partial<Record<OrderStatus, number>>;
   recent: Order[];
+  daily: { date: string; orders: number; sales: number }[];
+  topDishes: { name: string; quantity: number }[];
 }

@@ -41,4 +41,5 @@ export class ApiService {
     return this.http.patch(`${this.url}/users/${id}`, data);
   }
   deactivateUser(id: string) { return this.http.delete<void>(`${this.url}/users/${id}`); }
+  deleteUser(id: string) { return this.http.delete<void>(`${this.url}/users/${id}/permanent`); }
 }
