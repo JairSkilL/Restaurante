@@ -1,7 +1,9 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { environment } from '../environments/environment';
-import { Order, OrderStatus, Page, Product, ProductInput, Summary, User } from '../app/models';
+import {
+  Mesa, MesaEstado, Movement, Order, OrderStatus, Page, Product, ProductInput, StockItem, Summary, User,
+} from '../app/models';
 
 // Omite los filtros vacíos
 function toParams(values: Record<string, string | number | null | undefined>) {
@@ -19,6 +21,10 @@ export class ApiService {
 
   summary() { return this.http.get<Summary>(`${this.url}/dashboard`); }
 
+  // Carta
+  menu(filters: Record<string, string | number | null> = {}) {
+    return this.http.get<Page<Product>>(`${this.url}/products`, { params: toParams({ limit: 50, ...filters }) });
+  }
   products(filters: Record<string, string | number | null>) {
     return this.http.get<Page<Product>>(`${this.url}/products/admin`, { params: toParams(filters) });
   }
@@ -28,6 +34,7 @@ export class ApiService {
   }
   deleteProduct(id: string) { return this.http.delete<void>(`${this.url}/products/${id}`); }
 
+  // Pedidos
   orders(filters: Record<string, string | number | null>) {
     return this.http.get<Page<Order>>(`${this.url}/orders`, { params: toParams(filters) });
   }
@@ -35,11 +42,47 @@ export class ApiService {
   setStatus(id: string, status: OrderStatus) {
     return this.http.patch<Order>(`${this.url}/orders/${id}/status`, { status });
   }
+  proof(id: string) { return this.http.get<{ dataUrl: string }>(`${this.url}/orders/${id}/comprobante`); }
+  confirmPayment(id: string) { return this.http.patch<Order>(`${this.url}/orders/${id}/confirmar-pago`, {}); }
 
-  users() { return this.http.get<User[]>(`${this.url}/users`); }
+  // Mozo
+  mesas() { return this.http.get<Mesa[]>(`${this.url}/mesas`); }
+  setMesaEstado(id: string, estado: MesaEstado) {
+    return this.http.patch(`${this.url}/mozos/mesas/${id}/estado`, { estado });
+  }
+  createMesaOrder(mesaId: string, items: { productId: string; quantity: number }[], notes: string) {
+    return this.http.post<Order>(`${this.url}/mozos/pedidos`, { mesaId, items, notes });
+  }
+  payCash(orderId: string) { return this.http.post<Order>(`${this.url}/mozos/pedidos/${orderId}/pago-efectivo`, {}); }
+  payYape(orderId: string, comprobante: string) {
+    return this.http.post<Order>(`${this.url}/mozos/pedidos/${orderId}/pago-yape`, { comprobante });
+  }
+
+  // Cocina
+  kitchenOrders() { return this.http.get<Order[]>(`${this.url}/cocina/pedidos`); }
+
+  // Usuarios
+  users(q = '') { return this.http.get<User[]>(`${this.url}/users`, { params: toParams({ q }) }); }
   updateUser(id: string, data: Pick<User, 'name' | 'role' | 'active'>) {
     return this.http.patch(`${this.url}/users/${id}`, data);
   }
-  deactivateUser(id: string) { return this.http.delete<void>(`${this.url}/users/${id}`); }
+  setUserStatus(id: string, active: boolean) {
+    return this.http.patch<{ id: string; active: boolean }>(`${this.url}/users/${id}/status`, { active });
+  }
+  resetPassword(id: string) {
+    return this.http.post<{ temporaryPassword: string; user: { id: string; name: string; email: string; phone?: string } }>(
+      `${this.url}/users/${id}/reset-password`, {});
+  }
   deleteUser(id: string) { return this.http.delete<void>(`${this.url}/users/${id}/permanent`); }
+
+  // Inventario
+  stock(filters: Record<string, string | number | null>) {
+    return this.http.get<Page<StockItem>>(`${this.url}/inventory`, { params: toParams(filters) });
+  }
+  adjustStock(data: { productId: string; type: 'entrada' | 'salida' | 'ajuste'; quantity: number; reason: string }) {
+    return this.http.post(`${this.url}/inventory/adjust`, data);
+  }
+  movements(filters: Record<string, string | number | null>) {
+    return this.http.get<Page<Movement>>(`${this.url}/inventory/movements`, { params: toParams(filters) });
+  }
 }

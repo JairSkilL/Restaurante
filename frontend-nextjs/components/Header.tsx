@@ -18,14 +18,14 @@ export default function Header() {
 
   return (
     <header>
-      <Link href="/" className="brand">Restaurante</Link>
+      <Link href="/" className="brand">Restaurante Jair</Link>
       <nav>
         <Link href="/">Menú</Link>
         <Link href="/carrito">Carrito ({count})</Link>
         {ready && user && (
           <>
             <Link href="/pedidos">Mis pedidos</Link>
-            <span>Hola, {user.name}</span>
+            <span>Bienvenido, {user.name}</span>
             <button type="button" onClick={handleLogout}>Cerrar sesión</button>
           </>
         )}

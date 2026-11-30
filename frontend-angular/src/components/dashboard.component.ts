@@ -1,8 +1,10 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { DatePipe, DecimalPipe, NgFor, NgIf } from '@angular/common';
+import { Subscription } from 'rxjs';
 import { ApiService } from '../services/api.service';
+import { EventsService } from '../services/events.service';
 import { errorMessage } from '../services/error-message';
-import { OrderStatus, Summary } from '../app/models';
+import { Mesa, OrderStatus, Summary } from '../app/models';
 
 interface Point { x: number; y: number; sales: number; orders: number; label: string; }
 interface Slice { status: OrderStatus; label: string; color: string; count: number; }
@@ -24,6 +26,19 @@ const STATUSES: Omit<Slice, 'count'>[] = [
     <p class="error" *ngIf="error">{{ error }}</p>
     <p *ngIf="!data && !error">Cargando…</p>
     <ng-container *ngIf="data">
+      <div class="panel alerts" *ngIf="hasAlerts">
+        <h2>Alertas</h2>
+        <p class="alert-row warn" *ngFor="let p of data.alerts.lowStock">
+          📦 Stock bajo: <b>{{ p.name }}</b> ({{ p.stock }} {{ p.unit }}, mínimo {{ p.stockMinimo }})
+        </p>
+        <p class="alert-row danger" *ngFor="let o of data.alerts.pendingPayments">
+          💳 Pago sin verificar hace más de 15 min: pedido ···{{ o._id.slice(-4) }} (S/ {{ o.total | number: '1.2-2' }})
+        </p>
+        <p class="alert-row warn" *ngFor="let m of data.alerts.longTables">
+          🍽️ Mesa {{ m.numero }} ocupada desde las {{ m.ocupadaDesde | date: 'HH:mm' }} (más de 2 horas)
+        </p>
+      </div>
+
       <div class="cards">
         <div class="panel stat violet">Usuarios <b>{{ data.users }}</b></div>
         <div class="panel stat teal">Platos <b>{{ data.products }}</b></div>
@@ -70,6 +85,14 @@ const STATUSES: Omit<Slice, 'count'>[] = [
         </div>
       </div>
 
+      <div class="panel">
+        <h2>Estado de Mesas</h2>
+        <div class="mini-mesas">
+          <span *ngFor="let m of mesas" class="mini {{ m.estado }}" [title]="'Mesa ' + m.numero + ': ' + m.estado">{{ m.numero }}</span>
+        </div>
+        <p class="muted"><i class="dot libre"></i> Libre <i class="dot ocupada"></i> Ocupada <i class="dot por_cobrar"></i> Por cobrar</p>
+      </div>
+
       <div class="charts">
         <div class="panel table">
           <h2>Pedidos recientes</h2>
@@ -97,8 +120,9 @@ const STATUSES: Omit<Slice, 'count'>[] = [
     </ng-container>
   `,
 })
-export class DashboardComponent implements OnInit {
+export class DashboardComponent implements OnInit, OnDestroy {
   private api = inject(ApiService);
+  private events = inject(EventsService);
   data?: Summary;
   error = '';
   gridLines = [40, 80, 120, 160, 200];
@@ -108,8 +132,26 @@ export class DashboardComponent implements OnInit {
   slices: Slice[] = [];
   donut = '';
   topMax = 1;
+  mesas: Mesa[] = [];
+  private sub?: Subscription;
+
+  get hasAlerts() {
+    const a = this.data?.alerts;
+    return !!a && a.lowStock.length + a.pendingPayments.length + a.longTables.length > 0;
+  }
 
   ngOnInit() {
+    this.refresh();
+    this.events.start();
+    this.sub = this.events.events$.subscribe((e) => {
+      if (['order:new', 'order:updated', 'mesa:updated', 'stock:low'].includes(e.event)) this.refresh();
+    });
+  }
+
+  ngOnDestroy() { this.sub?.unsubscribe(); }
+
+  private refresh() {
+    this.api.mesas().subscribe({ next: (m) => (this.mesas = m), error: () => undefined });
     this.api.summary().subscribe({
       next: (data) => {
         this.buildSalesChart(data);
@@ -155,4 +197,3 @@ export class DashboardComponent implements OnInit {
     this.donut = parts.length ? `conic-gradient(${parts.join(', ')})` : '#eef0f8';
   }
 }
-

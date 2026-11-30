@@ -6,8 +6,24 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useCart } from '@/context/CartContext';
 import { getMessage, request } from '@/services/api';
-import { PAYMENT_LABELS, money, type Order, type Page, type PaymentMethod, type Product } from '@/services/types';
+import {
+  money,
+  type DeliveryQuote,
+  type Order,
+  type Page,
+  type PaymentMethod,
+  type Product,
+} from '@/services/types';
+import { compressImage } from '@/services/image';
+import DeliveryPicker from './DeliveryPicker';
 import DishImage from './DishImage';
+
+const YAPE_NAME = process.env.NEXT_PUBLIC_YAPE_NAME ?? 'Nombre del titular de Yape';
+const YAPE_QR = process.env.NEXT_PUBLIC_YAPE_QR_URL ?? '/yape-qr.jpeg';
+const METHODS: { value: PaymentMethod; label: string }[] = [
+  { value: 'efectivo', label: 'Efectivo' },
+  { value: 'yape', label: 'Yape' },
+];
 
 export default function Checkout() {
   const { user, authRequest } = useAuth();
@@ -18,6 +34,24 @@ export default function Checkout() {
   const [payment, setPayment] = useState<PaymentMethod>('efectivo');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [address, setAddress] = useState('');
+  const [quote, setQuote] = useState<DeliveryQuote | null>(null);
+  const [proof, setProof] = useState('');
+  const [proofName, setProofName] = useState('');
+
+  const deliveryFee = type === 'delivery' ? (quote?.fee ?? 0) : 0;
+
+  async function onProof(file?: File) {
+    setProof('');
+    setProofName('');
+    if (!file) return;
+    try {
+      setProof(await compressImage(file));
+      setProofName(file.name);
+    } catch (e) {
+      setError(getMessage(e));
+    }
+  }
 
   // Platos disponibles: se usan para las fotos y las sugerencias
   useEffect(() => {
@@ -37,6 +71,8 @@ export default function Checkout() {
     const data = new FormData(event.currentTarget);
     const read = (name: string) => String(data.get(name) ?? '').trim();
     setError('');
+    if (type === 'delivery' && !quote) return setError('Ubica tu dirección en el mapa para calcular el delivery');
+    if (payment === 'yape' && !proof) return setError('Adjunta la imagen de tu pago por Yape');
     setLoading(true);
     try {
       const order = await authRequest<Order>('/orders', {
@@ -44,10 +80,12 @@ export default function Checkout() {
         body: JSON.stringify({
           items: items.map((i) => ({ productId: i.id, quantity: i.quantity })),
           type,
-          address: type === 'delivery' ? read('address') : '',
+          address: type === 'delivery' ? address.trim() : '',
           reference: type === 'delivery' ? read('reference') : '',
+          ...(type === 'delivery' && quote && { lat: quote.lat, lng: quote.lng }),
           notes: read('notes'),
           paymentMethod: payment,
+          ...(payment === 'yape' && { comprobante: proof }),
         }),
       });
       dispatch({ type: 'clear' });
@@ -130,7 +168,14 @@ export default function Checkout() {
 
       <aside>
         <section className="panel summary" aria-live="polite">
-          <div className="total"><span>Total estimado</span><strong>{money(total)}</strong></div>
+          <div className="line"><span>Subtotal</span><span>{money(total)}</span></div>
+          {type === 'delivery' && (
+            <div className="line">
+              <span>Delivery</span>
+              <span>{quote ? money(deliveryFee) : 'Ubica tu dirección'}</span>
+            </div>
+          )}
+          <div className="total"><span>Total estimado</span><strong>{money(total + deliveryFee)}</strong></div>
           <p className="muted">
             El total se actualiza al agregar productos. El monto final se calcula con los precios
             vigentes al registrar el pedido.
@@ -151,10 +196,7 @@ export default function Checkout() {
             </fieldset>
             {type === 'delivery' && (
               <>
-                <label>
-                  Dirección de entrega
-                  <input name="address" required minLength={5} maxLength={200} autoComplete="street-address" />
-                </label>
+                <DeliveryPicker address={address} onAddress={setAddress} quote={quote} onQuote={setQuote} />
                 <label>
                   Referencia (opcional)
                   <input name="reference" maxLength={200} placeholder="Ej.: frente al parque" />
@@ -163,23 +205,38 @@ export default function Checkout() {
             )}
             <label>
               Notas adicionales (opcional)
-              <textarea name="notes" maxLength={300} rows={3} placeholder="Ej.: sin cebolla china" />
+              <textarea name="notes" maxLength={300} rows={3} placeholder="Ej.: sin cebolla" />
             </label>
             <fieldset>
               <legend>Método de pago</legend>
-              {(Object.keys(PAYMENT_LABELS) as PaymentMethod[]).map((value) => (
+              {METHODS.map(({ value, label }) => (
                 <label className="option" key={value}>
                   <input type="radio" name="payment" checked={payment === value} onChange={() => setPayment(value)} />
-                  {PAYMENT_LABELS[value]}
+                  {label}
                 </label>
               ))}
             </fieldset>
+            {payment === 'yape' && (
+              <section className="yape-box">
+                <h3>Paga con Yape</h3>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={YAPE_QR} alt="Código QR de Yape" width={180} height={180} />
+                <p><strong>{YAPE_NAME}</strong></p>
+                <p className="muted">
+                  Yapea el total ({money(total + deliveryFee)}) y adjunta la captura del pago.
+                </p>
+                <label>
+                  Adjuntar imágenes del pago
+                  <input type="file" accept="image/*" onChange={(e) => onProof(e.target.files?.[0])} />
+                </label>
+                {proofName && <p className="ok">✓ {proofName}</p>}
+              </section>
+            )}
             <p className="muted">
-              Esta web no realiza cobros: el pago se coordina con el restaurante.
-              Revisa tu pedido antes de confirmarlo.
+              Revisa tu pedido antes de confirmarlo. En efectivo, pagas al recibir tu pedido.
             </p>
             {error && <p className="error" role="alert">{error}</p>}
-            <button className="wide" disabled={loading}>{loading ? 'Enviando…' : 'Confirmar pedido'}</button>
+            <button className="wide" disabled={loading}>{loading ? 'Enviando…' : 'Enviar pedido'}</button>
           </form>
         ) : (
           <div className="panel empty">

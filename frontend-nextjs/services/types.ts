@@ -26,7 +26,8 @@ export const TAG_LABELS = {
 
 export const PAYMENT_LABELS = {
   efectivo: 'Efectivo',
-  transferencia: 'Transferencia bancaria / Yape / Plin',
+  yape: 'Yape',
+  transferencia: 'Transferencia bancaria',
 } as const;
 
 export type PaymentMethod = keyof typeof PAYMENT_LABELS;
@@ -50,7 +51,10 @@ export interface Order {
   items: { product: string; name: string; price: number; quantity: number }[];
   total: number;
   status: OrderStatus;
-  type: 'delivery' | 'recojo';
+  type: 'delivery' | 'recojo' | 'mesa';
+  estado_pago?: 'pendiente' | 'verificado';
+  deliveryFee?: number;
+  deliveryDistance?: number;
   address: string;
   notes: string;
   createdAt: string;
@@ -67,7 +71,17 @@ export interface SessionUser {
   id: string;
   name: string;
   email: string;
-  role: 'admin' | 'cliente';
+  phone?: string;
+  role: 'admin' | 'mozo' | 'cocina' | 'cliente';
+  mustChangePassword?: boolean;
+}
+
+export interface DeliveryQuote {
+  lat: number;
+  lng: number;
+  displayName?: string;
+  distanceMeters: number;
+  fee: number;
 }
 
 export interface Session {

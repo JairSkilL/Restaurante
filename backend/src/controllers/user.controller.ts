@@ -2,19 +2,17 @@ import type { Request, Response } from 'express';
 import { Order } from '../models/Order';
 import { User } from '../models/User';
 import { HttpError } from '../utils/HttpError';
+import { audit } from '../utils/audit';
 import { objectId, userUpdateSchema } from '../utils/schemas';
-
-export async function listUsers(_req: Request, res: Response) {
-  res.json(await User.find().select('name email role active createdAt').sort({ createdAt: -1 }));
-}
 
 async function update(req: Request, changes: Record<string, unknown>) {
   const id = objectId.parse(req.params.id).toLowerCase();
-  if (id === req.user!.id && (changes.active === false || changes.role === 'cliente')) {
+  if (id === req.user!.id && (changes.active === false || (changes.role && changes.role !== 'admin'))) {
     throw new HttpError(400, 'No puedes quitarte tu propio acceso');
   }
   const user = await User.findByIdAndUpdate(id, changes, { new: true, runValidators: true });
   if (!user) throw new HttpError(404, 'Usuario no encontrado');
+  audit(req.user!.id, 'user.updated', 'User', id, changes);
   return user;
 }
 
@@ -45,5 +43,6 @@ export async function deleteUser(req: Request, res: Response) {
 
   const user = await User.findByIdAndDelete(id);
   if (!user) throw new HttpError(404, 'Usuario no encontrado');
+  audit(req.user!.id, 'user.deleted', 'User', id, { email: user.email });
   res.status(204).end();
 }

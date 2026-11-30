@@ -4,9 +4,13 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { getMessage } from '@/services/api';
+import PushButton from './PushButton';
+import { subscribeEvents } from '@/services/events';
+import { beep } from '@/services/sound';
 import { PAYMENT_LABELS, STATUS_LABELS, money, orderCode, type Order, type OrderStatus } from '@/services/types';
 
-const REFRESH_MS = 10000;
+// Respaldo por si la conexión en tiempo real se cae
+const REFRESH_MS = 30000;
 
 // Paso del seguimiento que corresponde a cada estado real del sistema
 const CURRENT_STEP: Record<OrderStatus, number> = {
@@ -49,7 +53,7 @@ function steps(order: Order) {
 }
 
 export default function OrderDetail({ id }: { id: string }) {
-  const { authRequest } = useAuth();
+  const { authRequest, token } = useAuth();
   const [order, setOrder] = useState<Order>();
   const [error, setError] = useState('');
   const [actionError, setActionError] = useState('');
@@ -67,7 +71,18 @@ export default function OrderDetail({ id }: { id: string }) {
     load();
   }, [load]);
 
-  // Consulta el estado cada 10 segundos mientras el pedido siga en curso
+  // Tiempo real (SSE): el estado cambia solo cuando el restaurante actualiza el pedido
+  useEffect(() => {
+    if (!token) return;
+    return subscribeEvents(token, (event, data) => {
+      if (event === 'order:updated' && (data as { orderId?: string }).orderId === id) {
+        beep();
+        load();
+      }
+    });
+  }, [token, id, load]);
+
+  // Respaldo: consulta cada 30 segundos mientras el pedido siga en curso
   const finished = order?.status === 'entregado' || order?.status === 'cancelado';
   useEffect(() => {
     if (finished) return;
@@ -146,15 +161,25 @@ export default function OrderDetail({ id }: { id: string }) {
           {order.type === 'delivery' ? `Delivery a ${order.address}` : 'Recojo en el local'}
           {order.reference && ` · Referencia: ${order.reference}`}
         </p>
-        {order.paymentMethod && <p className="muted">Pago: {PAYMENT_LABELS[order.paymentMethod]}</p>}
+        {order.type === 'delivery' && order.deliveryFee ? (
+          <p className="muted">Incluye delivery: {money(order.deliveryFee)}</p>
+        ) : null}
+        {order.paymentMethod && (
+          <p className="muted">
+            Pago: {PAYMENT_LABELS[order.paymentMethod]}
+            {order.paymentMethod !== 'efectivo' &&
+              (order.estado_pago === 'verificado' ? ' · verificado ✓' : ' · pendiente de verificación')}
+          </p>
+        )}
         {order.notes && <p className="muted">Notas: {order.notes}</p>}
       </section>
 
       {!finished && (
         <p className="muted">
-          El estado se actualizará cuando el restaurante procese tu pedido. Se consulta cada 10 segundos.
+          El estado se actualizará cuando el restaurante procese tu pedido. Se actualiza automáticamente.
         </p>
       )}
+      {!finished && <PushButton />}
       {error && <p className="error" role="alert">No se pudo actualizar: {error}</p>}
       {actionError && <p className="error" role="alert">{actionError}</p>}
       <div className="row">

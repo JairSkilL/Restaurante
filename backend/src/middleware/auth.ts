@@ -7,10 +7,17 @@ import { HttpError } from '../utils/HttpError';
 declare global {
   namespace Express {
     interface Request {
-      user?: { id: string; role: Role };
+      user?: { id: string; role: Role; name: string };
     }
   }
 }
+
+// Con clave temporal solo se puede cambiar la clave, ver el perfil o salir
+const ALLOWED_WITH_TEMP_PASSWORD = [
+  '/api/auth/me',
+  '/api/auth/change-temp-password',
+  '/api/auth/logout',
+];
 
 export const requireAuth: RequestHandler = async (req, _res, next) => {
   const [scheme, token] = (req.headers.authorization ?? '').split(' ');
@@ -29,7 +36,11 @@ export const requireAuth: RequestHandler = async (req, _res, next) => {
     throw new HttpError(401, 'Sesión no válida o expirada');
   }
 
-  req.user = { id: user.id, role: user.role as Role };
+  if (user.mustChangePassword && !ALLOWED_WITH_TEMP_PASSWORD.includes(req.originalUrl.split('?')[0])) {
+    throw new HttpError(403, 'Debes cambiar tu clave temporal', 'PASSWORD_CHANGE_REQUIRED');
+  }
+
+  req.user = { id: user.id, role: user.role as Role, name: user.name };
   next();
 };
 
@@ -41,3 +52,8 @@ export const requireRole =
     }
     next();
   };
+
+export const requireAdmin = requireRole('admin');
+export const requireMozo = requireRole('admin', 'mozo'); // /api/mozos/*
+export const requireCocina = requireRole('admin', 'cocina'); // /api/cocina/*
+export const requireStaff = requireRole('admin', 'mozo', 'cocina');

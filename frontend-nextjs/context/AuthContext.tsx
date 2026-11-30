@@ -9,8 +9,10 @@ const KEY = 'restaurante_session';
 interface AuthValue {
   user: SessionUser | null;
   ready: boolean;
-  login: (email: string, password: string) => Promise<void>;
-  register: (name: string, email: string, password: string) => Promise<void>;
+  token: string | undefined;
+  login: (email: string, phone: string, password: string) => Promise<SessionUser>;
+  register: (name: string, email: string, phone: string, password: string) => Promise<SessionUser>;
+  changeTempPassword: (newPassword: string) => Promise<void>;
   logout: () => Promise<void>;
   authRequest: <T>(path: string, options?: RequestOptions) => Promise<T>;
 }
@@ -45,6 +47,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return await request<T>(path, { ...options, token, cache: 'no-store' });
       } catch (error) {
         if (error instanceof ApiError && error.status === 401) save(null);
+        if (error instanceof ApiError && error.code === 'PASSWORD_CHANGE_REQUIRED') {
+          setSession((current) =>
+            current ? { ...current, user: { ...current.user, mustChangePassword: true } } : current,
+          );
+        }
         throw error;
       }
     },
@@ -63,13 +70,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         throw new Error('Esta web es para clientes. Los administradores usan el panel.');
       }
       save(result);
+      return result.user;
     };
     return {
       user: session?.user ?? null,
       ready,
       authRequest,
-      login: (email, password) => start('/auth/login', { email, password }),
-      register: (name, email, password) => start('/auth/register', { name, email, password }),
+      token,
+      // Con celular se inicia sesión por celular; si no, por correo
+      login: (email, phone, password) =>
+        start('/auth/login', phone ? { phone, password } : { email, password }),
+      register: (name, email, phone, password) =>
+        start('/auth/register', { name, email, password, ...(phone && { phone }) }),
+      changeTempPassword: async (newPassword) => {
+        const result = await authRequest<Session>('/auth/change-temp-password', {
+          method: 'POST',
+          body: JSON.stringify({ newPassword }),
+        });
+        save(result);
+      },
       logout: async () => {
         try {
           await authRequest('/auth/logout', { method: 'POST' });
@@ -79,7 +98,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         save(null);
       },
     };
-  }, [session, ready, authRequest, save]);
+  }, [session, ready, token, authRequest, save]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

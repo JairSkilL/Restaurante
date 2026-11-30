@@ -1,0 +1,15 @@
+{
+  "name": "Restaurante | Pedidos en línea",
+  "short_name": "Restaurante",
+  "description": "Consulta el menú y haz tu pedido en línea.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#fbf8f6",
+  "theme_color": "#9a4730",
+  "lang": "es",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

@@ -128,3 +128,36 @@ label.option input { width: auto; accent-color: var(--accent); }
   .row input, .row select { width: 100%; }
 }
 
+/* ===== Nuevas funciones ===== */
+.yape-box { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; padding: 20px; margin: 12px 0; border: 1px solid var(--line); border-radius: 16px; background: var(--soft); }
+.yape-box h3 { margin: 0; }
+.yape-box img {
+  width: 240px;
+  max-width: 100%;
+  height: auto;
+  border-radius: 14px;
+  background: #fff;
+  border: 1px solid var(--line);
+  box-shadow: 0 4px 12px #2b1d1814;
+}
+.delivery { display: flex; flex-direction: column; gap: 10px; margin: 10px 0; }
+.delivery-map { height: 300px; border-radius: 14px; border: 1px solid var(--line); z-index: 0; }
+.delivery-map.placeholder { display: grid; place-items: center; color: var(--muted); background: var(--soft); }
+.delivery-fee { margin: 0; padding: 10px 14px; border-radius: 10px; background: var(--soft); }
+.map-pin span { display: block; width: 28px; height: 28px; margin-top: 0; border-radius: 50% 50% 50% 0; background: var(--accent); border: 3px solid #fff; box-shadow: 0 3px 8px #0004; transform: rotate(-45deg); }
+.push-box { margin: 14px 0; }
+.ok { color: #187a3e; }
+
+/* Tarjetas de producto: más aire, sombra suave, botón redondeado */
+.grid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 28px; align-items: stretch; }
+.card { border: 0; border-radius: 16px; box-shadow: 0 8px 28px #2b1d1812; }
+.card:hover { box-shadow: 0 16px 38px #2b1d181f; }
+.card-body { gap: 8px; padding: 22px 22px 24px; }
+.card h2 { font-size: 1.25rem; font-weight: 700; }
+.card .price { font-size: 1.3rem; }
+.card .cart-actions button { border-radius: 999px; padding: 11px 22px; font-weight: 600; transition: background .2s, transform .15s, box-shadow .2s; }
+.card .cart-actions button:hover { transform: translateY(-1px); box-shadow: 0 6px 14px #9a47304d; }
+@media (max-width: 640px) { .grid { grid-template-columns: 1fr; } }
+@media (min-width: 641px) and (max-width: 1000px) { .grid { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 1001px) { .grid { grid-template-columns: repeat(3, 1fr); } }
+@media (min-width: 1400px) { .grid { grid-template-columns: repeat(4, 1fr); } }

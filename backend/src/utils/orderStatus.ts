@@ -9,8 +9,9 @@ export const ORDER_STATUSES = [
 
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
+// La cocina puede pasar de pendiente a en_preparacion sin confirmar antes
 const TRANSITIONS: Record<OrderStatus, readonly OrderStatus[]> = {
-  pendiente: ['confirmado', 'cancelado'],
+  pendiente: ['confirmado', 'en_preparacion', 'cancelado'],
   confirmado: ['en_preparacion', 'cancelado'],
   en_preparacion: ['listo'],
   listo: ['entregado'],

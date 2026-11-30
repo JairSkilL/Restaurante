@@ -12,6 +12,11 @@ const productSchema = new Schema(
     available: { type: Boolean, default: true },
     // Etiqueta que el administrador asigna desde el panel
     tag: { type: String, enum: ['', 'mas_vendido', 'recomendado', 'nuevo'], default: '' },
+    // Inventario: el stock solo cambia mediante movimientos (kardex)
+    stock: { type: Number, default: 0, min: 0 },
+    stockMinimo: { type: Number, default: 0, min: 0 },
+    unit: { type: String, trim: true, maxlength: 20, default: 'unidad' },
+    isStockTracked: { type: Boolean, default: false },
   },
   { timestamps: true },
 );

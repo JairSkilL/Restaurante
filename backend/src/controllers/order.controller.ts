@@ -1,55 +1,78 @@
 import type { Request, Response } from 'express';
-import type { Types } from 'mongoose';
 import { Order } from '../models/Order';
-import { Product } from '../models/Product';
+import { Proof } from '../models/Proof';
+import { STAFF_ROLES, type Role } from '../models/User';
 import { HttpError } from '../utils/HttpError';
+import { audit } from '../utils/audit';
+import { emit } from '../utils/events';
+import { quote } from '../utils/delivery';
+import { orderNumber, placeOrder, restoreStock } from '../utils/orders';
 import { calculateTotal, canTransition, type OrderStatus } from '../utils/orderStatus';
+import { notifyUser } from '../utils/push';
 import { objectId, orderQuerySchema, orderSchema, statusSchema } from '../utils/schemas';
 
+const isStaff = (role: Role) => STAFF_ROLES.includes(role);
+
+const STATUS_MESSAGES: Record<OrderStatus, (code: string) => string> = {
+  pendiente: (c) => `Recibimos tu pedido ${c}.`,
+  confirmado: (c) => `Tu pedido ${c} fue confirmado.`,
+  en_preparacion: (c) => `Tu pedido ${c} está en preparación.`,
+  listo: (c) => `Tu pedido ${c} está listo.`,
+  entregado: (c) => `Tu pedido ${c} fue entregado. ¡Buen provecho!`,
+  cancelado: (c) => `Tu pedido ${c} fue cancelado.`,
+};
+
+export const codeOf = (number: number) => `#${String(number).padStart(3, '0')}`;
+
+// Pedido del cliente desde la web
 export async function createOrder(req: Request, res: Response) {
-  const { items, type, address, notes, reference, paymentMethod } = orderSchema.parse(req.body);
+  const body = orderSchema.parse(req.body);
+  let fee = 0;
+  const delivery: Record<string, unknown> = {};
+  if (body.type === 'delivery') {
+    // El costo se recalcula en el servidor: el precio del navegador no se usa
+    const q = await quote({ lat: body.lat, lng: body.lng });
+    fee = q.fee;
+    Object.assign(delivery, { lat: body.lat, lng: body.lng, deliveryDistance: q.distanceMeters });
+  }
 
-  const ids = items.map((i) => i.productId.toLowerCase());
-  if (new Set(ids).size !== ids.length) throw new HttpError(400, 'Hay platos repetidos');
-
-  const products = await Product.find({ _id: { $in: ids }, available: true });
-  const byId = new Map(products.map((p) => [p.id as string, p]));
-
-  // Los precios salen de la base de datos, nunca del navegador
-  const detail = items.map(({ productId, quantity }) => {
-    const product = byId.get(productId.toLowerCase());
-    if (!product) throw new HttpError(400, 'Uno de los platos ya no está disponible');
-    return { product: product._id, name: product.name, price: product.price, quantity };
+  const order = await placeOrder({
+    items: body.items,
+    userId: req.user!.id,
+    deliveryFee: fee,
+    proof: body.comprobante,
+    fields: {
+      customer: req.user!.id,
+      createdBy: req.user!.id,
+      type: body.type,
+      address: body.type === 'delivery' ? body.address : '',
+      reference: body.type === 'delivery' ? body.reference : '',
+      notes: body.notes,
+      paymentMethod: body.paymentMethod,
+      estado_pago: 'pendiente',
+      ...delivery,
+    },
   });
 
-  const order = await Order.create({
-    customer: req.user!.id,
-    items: detail,
-    total: calculateTotal(detail),
-    type,
-    address,
-    notes,
-    reference,
-    paymentMethod,
-  });
-  res.status(201).json(order);
+  const number = await orderNumber(order._id);
+  emit('order:new', { orderId: order.id, number, type: order.type, total: order.total }, { roles: ['admin', 'mozo', 'cocina'] });
+  audit(req.user!.id, 'order.created', 'Order', order.id, { total: order.total, type: order.type });
+  res.status(201).json({ ...order.toJSON(), number });
 }
 
-// Número correlativo según el orden de registro (la aplicación no elimina pedidos)
-function orderNumber(id: unknown) {
-  return Order.countDocuments({ _id: { $lte: id as Types.ObjectId } });
-}
-
-// El cliente ve solo sus pedidos; el administrador ve todos
+// El cliente ve solo sus pedidos; el personal ve todos
 export async function listOrders(req: Request, res: Response) {
-  const { status, page, limit } = orderQuerySchema.parse(req.query);
+  const { status, type, estado_pago, page, limit } = orderQuerySchema.parse(req.query);
   const filter: Record<string, unknown> = {};
-  if (req.user!.role !== 'admin') filter.customer = req.user!.id;
+  if (!isStaff(req.user!.role)) filter.customer = req.user!.id;
   if (status) filter.status = status;
+  if (type) filter.type = type;
+  if (estado_pago) filter.estado_pago = estado_pago;
 
   const [data, total] = await Promise.all([
     Order.find(filter)
-      .populate('customer', 'name email')
+      .populate('customer', 'name email phone')
+      .populate('mesa_id', 'numero')
       .sort({ createdAt: -1 })
       .skip((page - 1) * limit)
       .limit(limit),
@@ -61,15 +84,29 @@ export async function listOrders(req: Request, res: Response) {
   res.json({ data: numbered, total, page, pages: Math.ceil(total / limit) });
 }
 
-function ownFilter(req: Request) {
+export function ownFilter(req: Request) {
   const id = objectId.parse(req.params.id);
-  return req.user!.role === 'admin' ? { _id: id } : { _id: id, customer: req.user!.id };
+  return isStaff(req.user!.role) ? { _id: id } : { _id: id, customer: req.user!.id };
 }
 
 export async function getOrder(req: Request, res: Response) {
-  const order = await Order.findOne(ownFilter(req)).populate('customer', 'name email');
+  const order = await Order.findOne(ownFilter(req))
+    .populate('customer', 'name email phone')
+    .populate('mesa_id', 'numero');
   if (!order) throw new HttpError(404, 'Pedido no encontrado');
   res.json({ ...order.toJSON(), number: await orderNumber(order._id) });
+}
+
+// Quién puede pedir cada cambio de estado
+function assertAllowed(role: Role, current: OrderStatus, next: OrderStatus) {
+  const denied = () => {
+    throw new HttpError(403, 'No tienes permiso para este cambio de estado');
+  };
+  if (role === 'cliente' && !(current === 'pendiente' && next === 'cancelado')) {
+    throw new HttpError(403, 'Solo puedes cancelar pedidos pendientes');
+  }
+  if (role === 'cocina' && !['confirmado', 'en_preparacion', 'listo'].includes(next)) denied();
+  if (role === 'mozo' && next !== 'entregado') denied();
 }
 
 export async function changeStatus(req: Request, res: Response) {
@@ -79,19 +116,43 @@ export async function changeStatus(req: Request, res: Response) {
   if (!order) throw new HttpError(404, 'Pedido no encontrado');
 
   const current = order.status as OrderStatus;
-  if (req.user!.role !== 'admin' && !(current === 'pendiente' && status === 'cancelado')) {
-    throw new HttpError(403, 'Solo puedes cancelar pedidos pendientes');
-  }
+  assertAllowed(req.user!.role, current, status);
   if (!canTransition(current, status)) {
     throw new HttpError(409, `No se puede pasar de "${current}" a "${status}"`);
   }
 
   // Se filtra por el estado leído para evitar cambios simultáneos contradictorios
-  const updated = await Order.findOneAndUpdate(
-    { ...filter, status: current },
-    { status },
-    { new: true },
-  );
+  const updated = await Order.findOneAndUpdate({ ...filter, status: current }, { status }, { new: true });
   if (!updated) throw new HttpError(409, 'El pedido cambió; vuelve a cargarlo');
-  res.json(updated);
+
+  if (status === 'cancelado') await restoreStock(updated, req.user!.id);
+
+  const number = await orderNumber(updated._id);
+  const customerId = updated.customer ? String(updated.customer) : undefined;
+  // Tiempo real: el personal y el dueño del pedido ven el cambio al instante
+  emit(
+    'order:updated',
+    { orderId: updated.id, status, number },
+    { roles: ['admin', 'mozo', 'cocina'], userIds: customerId ? [customerId] : [] },
+  );
+  audit(req.user!.id, 'order.status_changed', 'Order', updated.id, { from: current, to: status });
+  if (customerId && customerId !== req.user!.id) {
+    void notifyUser(customerId, {
+      title: 'Restaurante',
+      body: STATUS_MESSAGES[status](codeOf(number)),
+      url: `/pedidos/${updated.id}`,
+    });
+  }
+  res.json({ ...updated.toJSON(), number });
 }
+
+// Comprobante de Yape: solo lo ve el personal o el dueño del pedido
+export async function getProof(req: Request, res: Response) {
+  const order = await Order.findOne(ownFilter(req)).select('_id');
+  if (!order) throw new HttpError(404, 'Pedido no encontrado');
+  const proof = await Proof.findOne({ orderId: order._id });
+  if (!proof) throw new HttpError(404, 'Este pedido no tiene comprobante');
+  res.json({ dataUrl: proof.dataUrl });
+}
+
+export { calculateTotal };

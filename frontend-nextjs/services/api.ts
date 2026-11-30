@@ -1,7 +1,7 @@
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api';
 
 export class ApiError extends Error {
-  constructor(public status: number, message: string) {
+  constructor(public status: number, message: string, public code?: string) {
     super(message);
   }
 }
@@ -27,13 +27,11 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   if (response.status === 204) return undefined as T;
   const body = await response.json().catch(() => null);
   if (!response.ok) {
-    const details: { field: string; message: string }[] = body?.errors ?? [];
-    const message = details.length
-      ? details.map((d) => `${d.field}: ${d.message}`).join('. ')
-      : (body?.message ?? 'Ocurrió un error');
-    throw new ApiError(response.status, message);
+    // Formato estándar del backend: { success:false, error:{ code, message } }
+    throw new ApiError(response.status, body?.error?.message ?? body?.message ?? 'Ocurrió un error', body?.error?.code);
   }
-  return body as T;
+  // Quita el sobre { success, data, error }
+  return (body && typeof body === 'object' && 'success' in body ? body.data : body) as T;
 }
 
 export const getMessage = (error: unknown) =>

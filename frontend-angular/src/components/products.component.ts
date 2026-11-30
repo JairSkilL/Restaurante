@@ -35,6 +35,12 @@ import { Category, Product } from '../app/models';
       </div>
       <label>Descripción <textarea formControlName="description" maxlength="500"></textarea></label>
       <label class="check"><input type="checkbox" formControlName="available" /> Disponible</label>
+      <div class="grid">
+        <label class="check"><input type="checkbox" formControlName="isStockTracked" /> Controlar stock</label>
+        <label>Stock mínimo <input type="number" min="0" formControlName="stockMinimo" /></label>
+        <label>Unidad <input formControlName="unit" maxlength="20" placeholder="unidad, porción…" /></label>
+      </div>
+      <small class="muted">El stock se mueve desde "Inventario" (entradas, salidas y ajustes quedan en el kardex).</small>
       <small class="error" *ngIf="form.touched && form.invalid">
         Revisa el nombre (mínimo 2 letras), el precio (0.10 a 10000) y la URL (https).
       </small>
@@ -95,6 +101,9 @@ export class ProductsComponent implements OnInit {
     imageUrl: ['', Validators.pattern(/^https:\/\/.+/)],
     available: [true],
     tag: ['' as Product['tag']],
+    isStockTracked: [false],
+    stockMinimo: [5, Validators.min(0)],
+    unit: ['unidad'],
   });
   filters = this.fb.group({ search: [''], category: [''] });
 

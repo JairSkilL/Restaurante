@@ -1,63 +1,6 @@
 # Plataforma de pedidos para restaurante
 
-## INTEGRANTES
-
-| APELLIDOS Y NOMBRES |PARTICIPACION |
-|---|---|---|
-| ALBORNOZ ANDRES JAIR FROYLAN | FRONTEND-ANGULAR |
-| CORRALES GRANDA LUCERO HELEN | BACKEND |
-| SAMAME RIVERA SOL FERNANDA | FRONTEND-NEXTJS |
-
-
-Estado: **backend**, **panel Angular 16** y **web de clientes Next.js** desarrollados y desplegados.
-
-## Demo
-
-| Parte | Alojamiento | Enlace |
-|---|---|---|
-| Web de clientes (Next.js) | Vercel | https://restaurante-jair-9814.vercel.app/ |
-| Panel de administración (Angular) | Render | https://restaurante-1-3rni.onrender.com/login |
-| API (estado del servicio) | Render | https://restaurante-pjpw.onrender.com/api/health |
-| Base de datos | MongoDB Atlas | Privada |
-
-> Si la API está en el plan gratuito de Render, la primera petición tras un rato sin uso puede tardar cerca de un minuto.
-
-## Tecnologías
-
-- **Backend:** Node.js, Express, Mongoose, Zod y TypeScript
-- **Panel de administración:** Angular 16
-- **Web de clientes:** Next.js
-- **Base de datos:** MongoDB Atlas
-
-## Despliegue
-
-### Base de datos (MongoDB Atlas)
-
-La cadena de conexión se configura como variable de entorno del backend
-(el nombre está en `backend/.env.example`). En **Network Access** se deben permitir
-las IP de salida del servicio de Render. Si se usa `0.0.0.0/0`, se aceptan conexiones
-desde cualquier IP: usa una contraseña larga y única.
-
-### Backend (Render)
-
-- Carpeta: `backend`
-- Compilación: `npm install --include=dev && npm run build`
-- Inicio: `npm start`
-- Variables: la conexión a MongoDB, `JWT_SECRET`, `NODE_ENV=production` y `CORS_ORIGINS`,
-  que debe autorizar estos orígenes (sin ruta ni barra final), con el formato de `.env.example`:
-  - `https://restaurante-jair-9814.vercel.app`
-  - `https://restaurante-1-3rni.onrender.com`
-
-### Web de clientes (Vercel)
-
-- Carpeta: `frontend-nextjs`
-- Variable `NEXT_PUBLIC_API_URL`: URL de la API publicada en Render, con el formato de `.env.example`.
-- Si se cambia la variable, hay que volver a desplegar.
-
-### Panel de administración (Render)
-
-- Carpeta: `frontend-angular`
-- Antes de compilar, la URL pública de la API va en `src/environments/environment.ts`.
+Estado: **backend**, **panel Angular 16** y **web de clientes Next.js** escritos. Pendiente: despliegue.
 
 ## Instalación de la web de clientes (Next.js)
 
@@ -142,7 +85,6 @@ Las rutas privadas requieren `Authorization: Bearer <token>`.
 | GET | /orders, /orders/:id | Cliente (los suyos) o admin |
 | PATCH | /orders/:id/status | Admin; el cliente solo cancela pendientes |
 | GET | /users | Admin |
-| DELETE | /users/:id/permanent | Admin (elimina definitivamente) |
 | PATCH, DELETE | /users/:id | Admin (DELETE desactiva) |
 | GET | /dashboard | Admin |
 
@@ -174,3 +116,43 @@ Solo se puede pasar a `cancelado` desde `pendiente` o `confirmado`.
 - Cerrar sesión invalida los tokens del usuario en todos sus dispositivos.
 - El total del pedido se calcula en el servidor con los precios de la base de datos.
 - CORS limitado a orígenes configurados, cabeceras con Helmet y límite de intentos en registro y login.
+
+## Nuevas funciones (bloques 1 a 7)
+
+### Roles y paneles
+`admin`, `mozo`, `cocina` (usan el panel Angular, cada uno entra a su pantalla) y `cliente` (web Next.js).
+Los roles de personal los asigna el administrador en **Usuarios > Editar**.
+
+| Ruta Angular | Roles | Qué hace |
+|---|---|---|
+| `/dashboard` | admin | Métricas, alertas y widget "Estado de Mesas" |
+| `/mozos` | admin, mozo | Mapa de 16 mesas (4x4), toma de pedido, cobro efectivo/Yape |
+| `/cocina` | admin, cocina | KDS de 3 columnas |
+| `/pedidos` | admin | Filtro por tipo, comprobante y "Confirmar Pago" |
+| `/inventario` | admin | Stock, movimientos y kardex |
+| `/usuarios` | admin | Búsqueda por celular, clave temporal, activar/desactivar |
+
+### Endpoints nuevos
+- Mozo: `GET /mesas`, `GET /mozos/mesas`, `PATCH /mozos/mesas/:id/estado`, `POST /mozos/pedidos`, `POST /mozos/pedidos/:id/pago-yape`, `POST /mozos/pedidos/:id/pago-efectivo` (admin y mozo).
+- Cocina: `GET /cocina/pedidos` (admin y cocina).
+- Pagos: `PATCH /orders/:id/confirmar-pago` (admin), `GET /orders/:id/comprobante`.
+- Usuarios: `GET /users?q=`, `POST /users/:id/reset-password`, `PATCH /users/:id/status`, `POST /auth/change-temp-password`, `GET /audit`.
+- Inventario: `GET /inventory`, `POST /inventory/adjust`, `GET /inventory/movements`.
+- Delivery: `POST /delivery/quote`. Push: `GET /push/public-key`, `POST /push/subscribe`. Tiempo real: `GET /events` (SSE).
+- Todas las respuestas usan `{ success, data, error: { code, message } }`.
+
+### Variables de entorno nuevas
+Backend: `RESTAURANT_LAT`, `RESTAURANT_LNG`, `NOMINATIM_USER_AGENT`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`.
+Genera las claves VAPID con `npx web-push generate-vapid-keys` (la pública también es la que usa el navegador; la privada nunca se comparte).
+Next.js: `NEXT_PUBLIC_YAPE_QR_URL`, `NEXT_PUBLIC_YAPE_NAME`, `NEXT_PUBLIC_WHATSAPP_NUMBER`, `NEXT_PUBLIC_RESTAURANT_LAT/LNG`.
+Angular: `yapeName` y `yapeQr` en `src/environments/*.ts`; reemplaza `src/assets/yape-qr.svg` y `public/yape-qr.svg` por tu QR real.
+
+### Mesas
+Las 16 mesas se crean solas al iniciar el backend (idempotente). También: `npm run seed:mesas`.
+
+### Delivery
+Tarifa por distancia real por carretera (OSRM) de la dirección geocodificada con Nominatim: hasta 200 m S/ 2, 800 m S/ 3, 1200 m S/ 5, 2200 m S/ 6; más lejos se rechaza. Se guarda en caché 30 días. El costo se recalcula siempre en el servidor.
+
+### Notas
+- El comprobante de Yape se guarda en MongoDB (colección `proofs`), no en disco, porque el disco de Render gratuito se borra.
+- Las notificaciones push necesitan HTTPS (Vercel lo da) y funcionan en Android/escritorio; en iPhone solo con la app instalada en la pantalla de inicio.
