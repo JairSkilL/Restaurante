@@ -1,6 +1,54 @@
 # Plataforma de pedidos para restaurante
 
-Estado: **backend**, **panel Angular 16** y **web de clientes Next.js** escritos. Pendiente: despliegue.
+Estado: **backend**, **panel Angular 16** y **web de clientes Next.js** desarrollados y desplegados.
+
+## Demo
+
+| Parte | Alojamiento | Enlace |
+|---|---|---|
+| Web de clientes (Next.js) | Vercel | https://restaurante-jair-9814.vercel.app/ |
+| Panel de administración (Angular) | Render | https://restaurante-1-3rni.onrender.com/login |
+| API (estado del servicio) | Render | https://restaurante-pjpw.onrender.com/api/health |
+| Base de datos | MongoDB Atlas | Privada |
+
+> Si la API está en el plan gratuito de Render, la primera petición tras un rato sin uso puede tardar cerca de un minuto.
+
+## Tecnologías
+
+- **Backend:** Node.js, Express, Mongoose, Zod y TypeScript
+- **Panel de administración:** Angular 16
+- **Web de clientes:** Next.js
+- **Base de datos:** MongoDB Atlas
+
+## Despliegue
+
+### Base de datos (MongoDB Atlas)
+
+La cadena de conexión se configura como variable de entorno del backend
+(el nombre está en `backend/.env.example`). En **Network Access** se deben permitir
+las IP de salida del servicio de Render. Si se usa `0.0.0.0/0`, se aceptan conexiones
+desde cualquier IP: usa una contraseña larga y única.
+
+### Backend (Render)
+
+- Carpeta: `backend`
+- Compilación: `npm install --include=dev && npm run build`
+- Inicio: `npm start`
+- Variables: la conexión a MongoDB, `JWT_SECRET`, `NODE_ENV=production` y `CORS_ORIGINS`,
+  que debe autorizar estos orígenes (sin ruta ni barra final), con el formato de `.env.example`:
+  - `https://restaurante-jair-9814.vercel.app`
+  - `https://restaurante-1-3rni.onrender.com`
+
+### Web de clientes (Vercel)
+
+- Carpeta: `frontend-nextjs`
+- Variable `NEXT_PUBLIC_API_URL`: URL de la API publicada en Render, con el formato de `.env.example`.
+- Si se cambia la variable, hay que volver a desplegar.
+
+### Panel de administración (Render)
+
+- Carpeta: `frontend-angular`
+- Antes de compilar, la URL pública de la API va en `src/environments/environment.ts`.
 
 ## Instalación de la web de clientes (Next.js)
 
@@ -85,6 +133,7 @@ Las rutas privadas requieren `Authorization: Bearer <token>`.
 | GET | /orders, /orders/:id | Cliente (los suyos) o admin |
 | PATCH | /orders/:id/status | Admin; el cliente solo cancela pendientes |
 | GET | /users | Admin |
+| DELETE | /users/:id/permanent | Admin (elimina definitivamente) |
 | PATCH, DELETE | /users/:id | Admin (DELETE desactiva) |
 | GET | /dashboard | Admin |
 
