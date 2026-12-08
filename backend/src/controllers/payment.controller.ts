@@ -4,6 +4,7 @@ import { Order } from '../models/Order';
 import { HttpError } from '../utils/HttpError';
 import { audit } from '../utils/audit';
 import { emit } from '../utils/events';
+import { code, notifyAdmins } from '../utils/notifications';
 import { orderNumber, proofUrl, saveProof } from '../utils/orders';
 import { notifyUser } from '../utils/push';
 import { objectId, yapeSchema } from '../utils/schemas';
@@ -59,6 +60,10 @@ export async function payYape(req: Request, res: Response) {
     emit('mesa:updated', { mesaId: String(order.mesa_id) }, { roles: [...STAFF] });
   }
   await announce(order.id, order.status);
+  void notifyAdmins({
+    type: 'pago_pendiente', severity: 'warning', title: `Pago por verificar del pedido ${code(await orderNumber(order._id))}`,
+    message: `Yape · S/ ${order.total.toFixed(2)}`, entity: 'Order', entityId: order.id,
+  });
   audit(req.user!.id, 'order.payment_yape_submitted', 'Order', order.id);
   res.json(order);
 }

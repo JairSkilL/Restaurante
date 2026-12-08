@@ -2,6 +2,7 @@ import { InventoryMovement } from '../models/InventoryMovement';
 import { Product } from '../models/Product';
 import { HttpError } from './HttpError';
 import { emit } from './events';
+import { notifyAdmins } from './notifications';
 
 export interface MoveStockInput {
   productId: string;
@@ -41,6 +42,17 @@ export async function moveStock({ productId, type, quantity, reason, userId }: M
     else if (previousStock <= 0) await Product.updateOne({ _id: productId }, { available: true });
     if (newStock <= before.stockMinimo) {
       emit('stock:low', { productId, name: before.name, stock: newStock }, { roles: ['admin'] });
+      // Solo al cruzar el mínimo (o agotarse): no se repite el aviso en cada venta posterior
+      if (previousStock > before.stockMinimo || (newStock <= 0 && previousStock > 0)) {
+        void notifyAdmins({
+          type: 'stock_bajo',
+          severity: newStock <= 0 ? 'danger' : 'warning',
+          title: newStock <= 0 ? `${before.name} agotado` : `Inventario bajo: ${before.name}`,
+          message: `Quedan ${newStock} ${before.unit ?? ''}`.trim(),
+          entity: 'Product',
+          entityId: productId,
+        });
+      }
     }
   }
 

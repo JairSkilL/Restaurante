@@ -1,5 +1,7 @@
 // Aviso sonoro corto. Los navegadores bloquean el audio hasta que el usuario toca la página,
 // por eso el contexto se desbloquea en el primer clic o toque.
+import { getPrefs } from './prefs';
+
 let ctx: AudioContext | undefined;
 
 function context() {
@@ -19,6 +21,13 @@ if (typeof window !== 'undefined') {
   window.addEventListener('keydown', unlock, { once: true });
 }
 
+// Aviso completo: sonido y vibración según lo que el usuario permitió en Configuración
+export function alertUser(force?: { sound?: boolean; vibrate?: boolean }) {
+  const prefs = getPrefs();
+  if (force?.sound ?? prefs.sound) beep();
+  if (force?.vibrate ?? prefs.vibrate) navigator.vibrate?.([220, 100, 220]);
+}
+
 export function beep() {
   try {
     const c = context();
@@ -35,7 +44,6 @@ export function beep() {
       osc.start(t);
       osc.stop(t + 0.2);
     });
-    navigator.vibrate?.(200);
   } catch {
     /* el navegador puede bloquear el audio */
   }

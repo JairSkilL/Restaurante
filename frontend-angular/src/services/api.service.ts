@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { environment } from '../environments/environment';
 import {
-  Mesa, MesaEstado, Movement, Order, OrderStatus, Page, Product, ProductInput, StockItem, Summary, User,
+  Mesa, MesaEstado, Movement, NotificationPage, Order, OrderStatus, Page, Product, ProductInput, StockItem, Summary, User,
 } from '../app/models';
 
 // Omite los filtros vacíos
@@ -19,7 +19,23 @@ export class ApiService {
   private http = inject(HttpClient);
   private url = environment.apiUrl;
 
-  summary() { return this.http.get<Summary>(`${this.url}/dashboard`); }
+  summary(filters: Record<string, string | null> = {}) {
+    return this.http.get<Summary>(`${this.url}/dashboard`, { params: toParams(filters) });
+  }
+
+  // Notificaciones del administrador
+  notifications(filters: Record<string, string | number | null> = {}) {
+    return this.http.get<NotificationPage>(`${this.url}/notifications`, { params: toParams(filters) });
+  }
+  markNotificationRead(id: string) { return this.http.patch<{ read: boolean }>(`${this.url}/notifications/${id}/read`, {}); }
+  pushPublicKey() { return this.http.get<{ enabled: boolean; publicKey: string }>(`${this.url}/push/public-key`); }
+  pushSubscribe(subscription: unknown) { return this.http.post<void>(`${this.url}/push/subscribe`, subscription); }
+  pushUnsubscribe(endpoint: string) { return this.http.post<void>(`${this.url}/push/unsubscribe`, { endpoint }); }
+  pushPreferences(endpoint: string, sound: boolean, vibrate: boolean) {
+    return this.http.patch<void>(`${this.url}/push/preferences`, { endpoint, sound, vibrate });
+  }
+  pushTest() { return this.http.post<{ sent: boolean; reason?: string }>(`${this.url}/push/test`, {}); }
+  markAllNotificationsRead() { return this.http.post<{ updated: number }>(`${this.url}/notifications/read-all`, {}); }
 
   // Carta
   menu(filters: Record<string, string | number | null> = {}) {

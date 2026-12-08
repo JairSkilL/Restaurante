@@ -6,7 +6,6 @@ import { useAuth } from '@/context/AuthContext';
 import { getMessage } from '@/services/api';
 import PushButton from './PushButton';
 import { subscribeEvents } from '@/services/events';
-import { beep } from '@/services/sound';
 import { PAYMENT_LABELS, STATUS_LABELS, money, orderCode, type Order, type OrderStatus } from '@/services/types';
 
 // Respaldo por si la conexión en tiempo real se cae
@@ -76,7 +75,6 @@ export default function OrderDetail({ id }: { id: string }) {
     if (!token) return;
     return subscribeEvents(token, (event, data) => {
       if (event === 'order:updated' && (data as { orderId?: string }).orderId === id) {
-        beep();
         load();
       }
     });
@@ -176,18 +174,18 @@ export default function OrderDetail({ id }: { id: string }) {
 
       {!finished && (
         <p className="muted">
-          El estado se actualizará cuando el restaurante procese tu pedido. Se actualiza automáticamente.
+          El estado se actualiza solo cuando el restaurante procesa tu pedido.
         </p>
       )}
       {!finished && <PushButton />}
       {error && <p className="error" role="alert">No se pudo actualizar: {error}</p>}
       {actionError && <p className="error" role="alert">{actionError}</p>}
       <div className="row">
-        <button type="button" onClick={load}>Actualizar estado</button>
+        <Link href="/" className="button">Volver al inicio</Link>
         {order.status === 'pendiente' && (
           <button type="button" className="outline" onClick={cancel}>Cancelar pedido</button>
         )}
-        <Link href="/pedidos">Volver al historial</Link>
+        <Link href="/pedidos" className="button outline">Mis pedidos</Link>
       </div>
     </div>
   );

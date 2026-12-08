@@ -85,14 +85,45 @@ export interface Movement {
 
 export interface Page<T> { data: T[]; total: number; page: number; pages: number; }
 
+export type PeriodKey = 'hoy' | 'semana' | 'mes' | 'anio' | 'custom';
+
+export interface Totals {
+  byStatus: Record<OrderStatus, number>;
+  orders: number;
+  delivered: number;
+  cancelled: number;
+  sales: number;
+  avgTicket: number;
+}
+
+export interface RecentOrder {
+  _id: string;
+  number: number;
+  type: OrderType;
+  mesa: number | null;
+  customer: string | null;
+  status: OrderStatus;
+  total: number;
+  createdAt: string;
+}
+
 export interface Summary {
+  range: {
+    period: PeriodKey;
+    from: string;
+    to: string;
+    today: string;
+    granularity: 'hour' | 'day' | 'week' | 'month';
+    previousFrom: string;
+    previousTo: string;
+  };
   users: number;
   products: number;
-  orders: number;
-  sales: number;
-  byStatus: Partial<Record<OrderStatus, number>>;
-  recent: Order[];
-  daily: { date: string; orders: number; sales: number }[];
+  totals: Totals;
+  previous: Totals;
+  changes: { orders: number | null; sales: number | null; avgTicket: number | null; cancelled: number | null };
+  chart: { labels: string[]; keys: string[]; sales: number[]; previous: (number | null)[] };
+  recent: RecentOrder[];
   topDishes: { name: string; quantity: number }[];
   alerts: {
     lowStock: { _id: string; name: string; stock: number; stockMinimo: number; unit: string }[];
@@ -100,3 +131,19 @@ export interface Summary {
     longTables: { _id: string; numero: number; estado: MesaEstado; ocupadaDesde: string }[];
   };
 }
+
+export type NotificationType =
+  | 'pedido_nuevo' | 'pedido_cancelado' | 'pedido_listo' | 'cuenta_solicitada' | 'stock_bajo' | 'pago_pendiente';
+
+export interface AppNotification {
+  _id: string;
+  type: NotificationType;
+  severity: 'info' | 'success' | 'warning' | 'danger';
+  title: string;
+  message: string;
+  entity?: string;
+  entityId?: string;
+  createdAt: string;
+  read: boolean;
+}
+export interface NotificationPage extends Page<AppNotification> { unread: number; }

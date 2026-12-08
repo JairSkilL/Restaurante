@@ -17,7 +17,10 @@
             "main": "src/main.ts",
             "polyfills": ["zone.js"],
             "tsConfig": "tsconfig.app.json",
-            "assets": [{ "glob": "**/*", "input": "src/assets", "output": "assets" }],
+            "assets": [
+              { "glob": "**/*", "input": "src/assets", "output": "assets" },
+              { "glob": "**/*", "input": "src/pwa", "output": "/" }
+            ],
             "styles": ["src/styles.css"],
             "scripts": []
           },
@@ -50,6 +53,6 @@
     }
   },
   "cli": {
-    "analytics": "295c1812-dc60-4d5d-b2d1-acdb3b9deb1d"
+    "analytics": "908a32cd-c872-43f9-8370-5a1ef1d4f3ba"
   }
 }

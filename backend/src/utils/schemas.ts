@@ -164,4 +164,12 @@ export const quoteSchema = z
 export const pushSubscriptionSchema = z.object({
   endpoint: z.string().url().max(1000),
   keys: z.object({ p256dh: z.string().min(1).max(200), auth: z.string().min(1).max(100) }),
+  sound: z.boolean().optional(),
+  vibrate: z.boolean().optional(),
+});
+
+export const pushPreferencesSchema = z.object({
+  endpoint: z.string().url().max(1000),
+  sound: z.boolean(),
+  vibrate: z.boolean(),
 });

@@ -1,15 +1,18 @@
 {
-  "name": "Restaurante | Pedidos en línea",
-  "short_name": "Restaurante",
+  "name": "Restaurante Jair | Pedidos en línea",
+  "short_name": "Restaurante Jair",
   "description": "Consulta el menú y haz tu pedido en línea.",
+  "id": "/",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#fbf8f6",
-  "theme_color": "#9a4730",
+  "orientation": "portrait",
+  "background_color": "#fdf7f2",
+  "theme_color": "#111111",
   "lang": "es",
   "icons": [
-    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
-    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

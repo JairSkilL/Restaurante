@@ -8,7 +8,8 @@ import { emit } from '../utils/events';
 import { quote } from '../utils/delivery';
 import { orderNumber, placeOrder, restoreStock } from '../utils/orders';
 import { calculateTotal, canTransition, type OrderStatus } from '../utils/orderStatus';
-import { notifyUser } from '../utils/push';
+import { code, notifyAdmins } from '../utils/notifications';
+import { notifyRoles, notifyUser } from '../utils/push';
 import { objectId, orderQuerySchema, orderSchema, statusSchema } from '../utils/schemas';
 
 const isStaff = (role: Role) => STAFF_ROLES.includes(role);
@@ -57,6 +58,25 @@ export async function createOrder(req: Request, res: Response) {
   const number = await orderNumber(order._id);
   emit('order:new', { orderId: order.id, number, type: order.type, total: order.total }, { roles: ['admin', 'mozo', 'cocina'] });
   audit(req.user!.id, 'order.created', 'Order', order.id, { total: order.total, type: order.type });
+  void notifyRoles(['cocina'], { title: `Nuevo pedido ${code(number)}`, body: `${order.type === 'delivery' ? 'Delivery' : 'Recojo'} · ${order.items.length} platos`, url: '/cocina', tag: 'pedido_nuevo' });
+  void notifyAdmins({
+    type: 'pedido_nuevo',
+    severity: 'info',
+    title: `Nuevo pedido ${code(number)}`,
+    message: `${order.type === 'delivery' ? 'Delivery' : 'Recojo'} · S/ ${order.total.toFixed(2)}`,
+    entity: 'Order',
+    entityId: order.id,
+  });
+  if (order.paymentMethod === 'yape') {
+    void notifyAdmins({
+      type: 'pago_pendiente',
+      severity: 'warning',
+      title: `Pago por verificar del pedido ${code(number)}`,
+      message: `Yape · S/ ${order.total.toFixed(2)}`,
+      entity: 'Order',
+      entityId: order.id,
+    });
+  }
   res.status(201).json({ ...order.toJSON(), number });
 }
 
@@ -128,6 +148,22 @@ export async function changeStatus(req: Request, res: Response) {
   if (status === 'cancelado') await restoreStock(updated, req.user!.id);
 
   const number = await orderNumber(updated._id);
+  if (status === 'cancelado') {
+    void notifyRoles(['cocina'], { title: `Pedido ${code(number)} cancelado`, body: 'Ya no lo prepares', url: '/cocina', tag: 'pedido_cancelado' });
+    void notifyAdmins({
+      type: 'pedido_cancelado', severity: 'danger', title: `Pedido ${code(number)} cancelado`,
+      message: `S/ ${updated.total.toFixed(2)}`, entity: 'Order', entityId: updated.id,
+    });
+  } else if (status === 'listo') {
+    if (updated.type === 'mesa') {
+      void notifyRoles(['mozo'], { title: `Pedido ${code(number)} listo`, body: 'Llévalo a la mesa', url: '/mozos', tag: 'pedido_listo' });
+    }
+    void notifyAdmins({
+      type: 'pedido_listo', severity: 'success', title: `Pedido ${code(number)} listo para entregar`,
+      message: updated.type === 'mesa' ? 'Pedido de mesa' : updated.type === 'delivery' ? 'Delivery' : 'Recojo',
+      entity: 'Order', entityId: updated.id,
+    });
+  }
   const customerId = updated.customer ? String(updated.customer) : undefined;
   // Tiempo real: el personal y el dueño del pedido ven el cambio al instante
   emit(

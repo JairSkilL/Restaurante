@@ -1,6 +1,21 @@
 import { Injectable, signal } from '@angular/core';
 
-// Aviso sonoro y visual cuando llega un pedido nuevo
+const PREFS_KEY = 'restaurante_prefs';
+
+// Preferencias de este dispositivo (se editan en Configuración)
+export function getPrefs(): { sound: boolean; vibrate: boolean } {
+  try {
+    const p = JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}');
+    return { sound: p.sound !== false, vibrate: p.vibrate !== false };
+  } catch {
+    return { sound: true, vibrate: true };
+  }
+}
+export function setPrefs(prefs: { sound: boolean; vibrate: boolean }) {
+  try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch { /* almacenamiento no disponible */ }
+}
+
+// Aviso sonoro, vibración y mensaje cuando llega un pedido nuevo
 @Injectable({ providedIn: 'root' })
 export class AlertService {
   readonly banner = signal<string>('');
@@ -11,12 +26,19 @@ export class AlertService {
     this.banner.set(message);
     clearTimeout(this.timer);
     this.timer = setTimeout(() => this.banner.set(''), 8000);
-    this.beep();
+    this.alert();
+  }
+
+  // Sonido y vibración según lo permitido en Configuración (force sirve para las pruebas)
+  alert(force?: { sound?: boolean; vibrate?: boolean }) {
+    const prefs = getPrefs();
+    if (force?.sound ?? prefs.sound) this.beep();
+    if (force?.vibrate ?? prefs.vibrate) navigator.vibrate?.([220, 100, 220]);
   }
 
   dismiss() { this.banner.set(''); }
 
-  private beep() {
+  beep() {
     try {
       this.ctx ??= new AudioContext();
       const ctx = this.ctx;

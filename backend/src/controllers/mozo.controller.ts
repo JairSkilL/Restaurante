@@ -4,7 +4,9 @@ import { Order } from '../models/Order';
 import { HttpError } from '../utils/HttpError';
 import { audit } from '../utils/audit';
 import { emit } from '../utils/events';
+import { code, notifyAdmins } from '../utils/notifications';
 import { orderNumber, placeOrder } from '../utils/orders';
+import { notifyRoles } from '../utils/push';
 import { mesaEstadoSchema, mesaOrderSchema, objectId } from '../utils/schemas';
 
 const STAFF = ['admin', 'mozo', 'cocina'] as const;
@@ -69,6 +71,11 @@ export async function createMesaOrder(req: Request, res: Response) {
   const number = await orderNumber(order._id);
   emit('order:new', { orderId: order.id, number, type: 'mesa', mesa: mesa.numero, total: order.total }, { roles: [...STAFF] });
   emit('mesa:updated', { mesaId: mesa.id }, { roles: [...STAFF] });
+  void notifyRoles(['cocina'], { title: `Nuevo pedido ${code(number)} · Mesa ${mesa.numero}`, body: `${order.items.length} platos`, url: '/cocina', tag: 'pedido_nuevo' }, req.user!.id);
+  void notifyAdmins({
+    type: 'pedido_nuevo', severity: 'info', title: `Nuevo pedido ${code(number)} en mesa ${mesa.numero}`,
+    message: `S/ ${order.total.toFixed(2)}`, entity: 'Order', entityId: order.id,
+  });
   audit(req.user!.id, 'order.created_mesa', 'Order', order.id, { mesa: mesa.numero, total: order.total });
   res.status(201).json({ ...order.toJSON(), number });
 }
@@ -95,6 +102,12 @@ export async function setMesaEstado(req: Request, res: Response) {
   await mesa.save();
 
   emit('mesa:updated', { mesaId: mesa.id }, { roles: [...STAFF] });
+  if (estado === 'por_cobrar' && previous !== 'por_cobrar') {
+    void notifyAdmins({
+      type: 'cuenta_solicitada', severity: 'warning', title: `Mesa ${mesa.numero} solicitó la cuenta`,
+      entity: 'Mesa', entityId: mesa.id,
+    });
+  }
   audit(req.user!.id, 'mesa.estado_changed', 'Mesa', mesa.id, { numero: mesa.numero, from: previous, to: estado });
   res.json({ _id: mesa.id, numero: mesa.numero, estado: mesa.estado, ocupadaDesde: mesa.ocupadaDesde });
 }

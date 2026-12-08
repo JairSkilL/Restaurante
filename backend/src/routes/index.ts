@@ -7,6 +7,7 @@ import * as dashboard from '../controllers/dashboard.controller';
 import * as delivery from '../controllers/delivery.controller';
 import * as events from '../controllers/events.controller';
 import * as inventory from '../controllers/inventory.controller';
+import * as notifications from '../controllers/notification.controller';
 import * as mozo from '../controllers/mozo.controller';
 import * as orders from '../controllers/order.controller';
 import * as payment from '../controllers/payment.controller';
@@ -81,11 +82,18 @@ router.get('/audit', adminOnly, admin.listAudit);
 
 router.get('/dashboard', requireAuth, requireAdmin, dashboard.getSummary);
 
+// Notificaciones del administrador
+router.get('/notifications', adminOnly, notifications.list);
+router.post('/notifications/read-all', adminOnly, notifications.markAllRead);
+router.patch('/notifications/:id/read', adminOnly, notifications.markRead);
+
 // Delivery, notificaciones y tiempo real
 router.post('/delivery/quote', requireAuth, quoteLimit, delivery.quoteDelivery);
 router.get('/push/public-key', push.publicKey);
 router.post('/push/subscribe', requireAuth, push.subscribe);
 router.post('/push/unsubscribe', requireAuth, push.unsubscribe);
+router.patch('/push/preferences', requireAuth, push.preferences);
+router.post('/push/test', requireAuth, quoteLimit, push.test);
 router.get('/events', requireAuth, events.stream);
 
 export default router;

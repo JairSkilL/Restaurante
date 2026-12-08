@@ -6,6 +6,7 @@ import { useState, type FormEvent } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useCart } from '@/context/CartContext';
 import { getMessage } from '@/services/api';
+import PasswordField from './PasswordField';
 
 // Número de WhatsApp del restaurante, con código de país y sin "+" (ej.: 51987654321)
 const WHATSAPP = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? '51TUNUMERO';
@@ -21,12 +22,12 @@ export default function AuthForm({ mode }: { mode: 'login' | 'register' }) {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [phone, setPhone] = useState('');
+  const [password, setPassword] = useState('');
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const email = String(data.get('email') ?? '').trim();
-    const password = String(data.get('password'));
     setError('');
     setLoading(true);
     try {
@@ -47,6 +48,7 @@ export default function AuthForm({ mode }: { mode: 'login' | 'register' }) {
   return (
     <form className="panel auth" onSubmit={submit}>
       <h1>{isRegister ? 'Crear cuenta' : 'Iniciar sesión'}</h1>
+      <p className="auth-sub">{isRegister ? 'Regístrate para hacer pedidos y seguirlos en tiempo real.' : 'Ingresa para ver tus pedidos y pedir más rápido.'}</p>
       {isRegister && (
         <label>
           Nombre
@@ -70,33 +72,24 @@ export default function AuthForm({ mode }: { mode: 'login' | 'register' }) {
           autoComplete="tel"
         />
       </label>
-      <label>
-        Contraseña
-        <input
-          name="password"
-          type="password"
-          required
-          minLength={isRegister ? 8 : 1}
-          maxLength={72}
-          autoComplete={isRegister ? 'new-password' : 'current-password'}
-        />
-      </label>
+      <PasswordField
+        value={password}
+        onChange={setPassword}
+        showStrength={isRegister}
+        minLength={isRegister ? 8 : 1}
+        autoComplete={isRegister ? 'new-password' : 'current-password'}
+      />
       {error && <p className="error" role="alert">{error}</p>}
-      <button disabled={loading}>{isRegister ? 'Registrarme' : 'Ingresar'}</button>
+      <button className="wide" disabled={loading}>{loading ? 'Un momento…' : isRegister ? 'Registrarme' : 'Ingresar'}</button>
       {!isRegister && (
-        <p>
-          <a href={helpLink} target="_blank" rel="noopener noreferrer">
-            ¿Olvidaste tu contraseña? Pedir ayuda
-          </a>
-        </p>
+        <a className="forgot" href={helpLink} target="_blank" rel="noopener noreferrer">
+          ¿Olvidaste tu contraseña? Pedir ayuda
+        </a>
       )}
-      <p>
-        {isRegister ? (
-          <Link href="/login">Ya tengo una cuenta</Link>
-        ) : (
-          <Link href="/registro">Crear una cuenta</Link>
-        )}
-      </p>
+      <div className="auth-divider"><span>{isRegister ? '¿Ya tienes cuenta?' : '¿Aún no tienes cuenta?'}</span></div>
+      <Link href={isRegister ? '/login' : '/registro'} className="button outline block">
+        {isRegister ? 'Iniciar sesión' : 'Crear una cuenta'}
+      </Link>
     </form>
   );
 }

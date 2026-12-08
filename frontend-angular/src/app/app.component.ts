@@ -3,6 +3,7 @@ import { DatePipe, NgFor, NgIf } from '@angular/common';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { Subscription, filter } from 'rxjs';
 import { Role } from './models';
+import { NotificationBellComponent } from '../components/notification-bell.component';
 import { AlertService } from '../services/alert.service';
 import { AuthService } from '../services/auth.service';
 import { EventsService } from '../services/events.service';
@@ -14,7 +15,7 @@ const ROLE_LABEL: Record<string, string> = { admin: 'Administrador', mozo: 'Mozo
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [NgIf, NgFor, DatePipe, RouterOutlet, RouterLink, RouterLinkActive],
+  imports: [NgIf, NgFor, DatePipe, NotificationBellComponent, RouterOutlet, RouterLink, RouterLinkActive],
   template: `
     <div class="toast" *ngIf="alerts.banner()" (click)="alerts.dismiss()" role="alert">{{ alerts.banner() }}</div>
     <div [class.layout]="showShell">
@@ -36,7 +37,10 @@ const ROLE_LABEL: Record<string, string> = { admin: 'Administrador', mozo: 'Mozo
       <div class="content">
         <div class="topbar" *ngIf="showShell">
           <span>Administración del restaurante</span>
-          <span>{{ today | date: 'dd/MM/yyyy' }}</span>
+          <span class="topbar-right">
+            <span>{{ today | date: 'dd/MM/yyyy' }}</span>
+            <app-notification-bell *ngIf="auth.isAdmin"></app-notification-bell>
+          </span>
         </div>
         <main><router-outlet></router-outlet></main>
       </div>
@@ -58,6 +62,7 @@ export class AppComponent implements OnInit, OnDestroy {
     { path: '/platos', label: 'Platos', icon: 'M3 17h18M5 17a7 7 0 0 1 14 0M12 10V7M10 7h4M4 20h16', roles: ['admin'] },
     { path: '/inventario', label: 'Inventario', icon: 'M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7M12 11v10', roles: ['admin'] },
     { path: '/usuarios', label: 'Usuarios', icon: 'M8 7a4 4 0 1 0 8 0a4 4 0 1 0-8 0M4 21a8 8 0 0 1 16 0', roles: ['admin'] },
+    { path: '/configuracion', label: 'Configuración', icon: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6M4 12h2M18 12h2M12 4v2M12 18v2M6.300 6.300l1.400 1.400M16.300 16.300l1.400 1.400M17.700 6.300l-1.400 1.400M7.700 16.300l-1.400 1.400', roles: ['admin', 'mozo', 'cocina'] },
   ];
 
   get showShell() { return this.auth.isStaff && !this.auth.mustChangePassword; }
