@@ -44,7 +44,7 @@ export default function Header() {
   return (
     <header>
       <Link href="/" className="brand" aria-label="Inicio">
-        <Image src="/logo-panda.svg" alt="" width={40} height={40} priority />
+        <Image src="/icon.jpeg" alt="" width={40} height={40} priority />
         <span className="brand-name">Restaurante Jair</span>
       </Link>
       <nav>

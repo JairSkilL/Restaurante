@@ -19,7 +19,7 @@ export default function Footer() {
     <footer className="site-footer">
       <div className="footer-grid">
         <div>
-          <div className="footer-brand"><Image src="/logo-panda.svg" alt="" width={36} height={36} />{SITE.name}</div>
+          <div className="footer-brand"><Image src="/icon.jpeg" alt="" width={36} height={36} />{SITE.name}</div>
           <p>Cocina casera hecha con cariño. Pide en línea y recibe en tu mesa, en el local o en tu casa.</p>
           <div className="social">
             <a href={SITE.instagram} target="_blank" rel="noopener noreferrer" aria-label="Instagram"><InstagramIcon /></a>
