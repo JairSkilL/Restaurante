@@ -22,7 +22,8 @@ export default function PushButton() {
     setState('busy');
     setError('');
     try {
-      setState(await enablePush(token!));
+      const result = await enablePush(token!);
+      setState(result === 'ok' ? 'on' : result);
     } catch (e) {
       setError(getMessage(e));
       setState('idle');
